@@ -1,0 +1,62 @@
+@startuml deployment
+!include style.iuml
+skinparam linetype ortho
+
+node "Устройство пользователя" {
+  artifact "Браузер: SPA + hls.js" as browser
+}
+
+node "Сервер CI/CD" {
+  component "Jenkins\n(Jenkinsfile)" as jenkins
+}
+artifact "Репозиторий git" as git
+artifact "Реестр образов\n(Docker Registry)" as registry
+
+node "Кластер Kubernetes — пространство имён potok" {
+  component "Ingress (nginx)\n/api → gateway, / → web" as ingress
+
+  node "Deployment web ×2" {
+    artifact "potok-web\n(nginx + статические файлы)" as web
+  }
+  node "Deployment gateway ×2" {
+    artifact "potok-gateway" as gw
+  }
+  node "Deployment auth ×2" {
+    artifact "potok-auth" as auth
+  }
+  node "Deployment catalog ×2" {
+    artifact "potok-catalog" as cat
+  }
+  node "Deployment media ×1..4 (HPA по CPU)" {
+    artifact "potok-media\n(сервер + воркер, ffmpeg)" as media
+  }
+  node "StatefulSet postgres" {
+    database "auth_db\ncatalog_db\nmedia_db" as pg
+  }
+  node "StatefulSet minio" {
+    storage "бакет potok-media" as minio
+  }
+  storage "PersistentVolume 2 ГиБ" as pv1
+  storage "PersistentVolume 10 ГиБ" as pv2
+  artifact "ConfigMap potok-config\nSecret potok-secrets, auth-jwt" as cfg
+}
+
+browser --> ingress : HTTP(S)
+ingress --> web
+ingress --> gw
+gw --> auth : HTTP
+gw --> cat : HTTP
+gw --> media : HTTP
+media <--> cat : HTTP (внутренний API)
+auth --> pg : TCP 5432
+cat --> pg
+media --> pg
+media --> minio : S3 API, TCP 9000
+pg --> pv1
+minio --> pv2
+
+git --> jenkins : изменение в ветке main
+jenkins --> registry : docker push
+jenkins --> ingress : kubectl apply -k
+registry ..> media : загрузка образов узлами
+@enduml

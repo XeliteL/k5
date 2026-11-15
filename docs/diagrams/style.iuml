@@ -1,0 +1,15 @@
+' Единое оформление диаграмм: чёрно-белая печать, шрифт без засечек.
+skinparam dpi 150
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam ArrowColor black
+skinparam ArrowFontSize 11
+skinparam roundCorner 6
+skinparam monochrome true
+skinparam wrapWidth 220
+skinparam SequenceMessageAlign left
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+hide footbox

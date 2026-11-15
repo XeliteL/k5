@@ -1,0 +1,17 @@
+@startuml state
+!include style.iuml
+
+[*] --> draft : POST /videos
+draft : метаданные созданы,\nфайл не загружен
+processing : файл принят,\nзадание в очереди или выполняется
+ready : HLS-набор выгружен,\nвидео опубликовано
+failed : транскодирование\nне удалось
+
+draft --> processing : файл загружен (media)
+processing --> ready : транскодирование завершено (воркер)
+processing --> failed : неустранимая ошибка\nили исчерпаны попытки
+failed --> processing : повторная загрузка файла
+draft --> [*] : удаление автором
+ready --> [*] : удаление автором
+failed --> [*] : удаление автором
+@enduml

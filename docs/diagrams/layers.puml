@@ -1,0 +1,43 @@
+@startuml layers
+!include style.iuml
+skinparam packageStyle rectangle
+
+package "Клиент (View)" {
+  [Страницы и компоненты React] as view
+}
+
+package "Сервис catalog" {
+  package "handler (Controller)" {
+    [HTTP-обработчики\nмаршруты chi, разбор запроса,\nкоды ответов] as cHandler
+  }
+  package "service (бизнес-логика)" {
+    [Правила предметной области\nвалидация, права доступа,\nавтомат статусов] as cService
+    interface "Repository" as irepo
+    interface "MediaClient" as iclient
+  }
+  package "model (Model)" {
+    [Video, HistoryItem,\nPage, Status] as cModel
+  }
+  package "repository" {
+    [PostgreSQL (pgx)] as cRepo
+  }
+  package "client" {
+    [HTTP-клиент media] as cClient
+  }
+}
+
+database "catalog_db" as db
+[Сервис media] as extMedia
+
+view --> cHandler : JSON по REST
+cHandler --> cService
+cService --> irepo
+cService --> iclient
+cRepo ..|> irepo
+cClient ..|> iclient
+cHandler ..> cModel
+cService ..> cModel
+cRepo ..> cModel
+cRepo --> db
+cClient --> extMedia
+@enduml

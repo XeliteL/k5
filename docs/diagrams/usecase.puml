@@ -1,0 +1,40 @@
+@startuml usecase
+!include style.iuml
+left to right direction
+
+actor "Гость" as guest
+actor "Зритель" as viewer
+actor "Автор" as author
+actor "Воркер\nтранскодирования" as worker <<система>>
+
+viewer --|> guest
+author --|> viewer
+
+rectangle "Стриминговый сервис «Поток»" {
+  usecase "Просмотр каталога" as UC1
+  usecase "Поиск видео" as UC2
+  usecase "Просмотр видео\n(адаптивный поток HLS)" as UC3
+  usecase "Регистрация и вход" as UC4
+  usecase "Оценка видео (лайк)" as UC5
+  usecase "Ведение истории\nи возобновление просмотра" as UC6
+  usecase "Создание записи о видео" as UC7
+  usecase "Загрузка видеофайла" as UC8
+  usecase "Управление своими видео\n(изменение, удаление)" as UC9
+  usecase "Транскодирование в HLS\n(360p, 720p, обложка)" as UC10
+  usecase "Публикация видео" as UC11
+}
+
+guest --> UC1
+guest --> UC2
+guest --> UC3
+guest --> UC4
+viewer --> UC5
+viewer --> UC6
+author --> UC7
+author --> UC8
+author --> UC9
+UC8 ..> UC7 : <<include>>
+UC8 ..> UC10 : <<include>>
+UC10 ..> UC11 : <<include>>
+worker --> UC10
+@enduml

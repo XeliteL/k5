@@ -1,0 +1,41 @@
+@startuml seq-playback
+!include style.iuml
+autonumber
+
+actor "Зритель" as user
+participant "SPA\n(hls.js)" as spa
+participant "API Gateway" as gw
+participant "catalog" as cat
+participant "media" as media
+collections "MinIO" as s3
+
+user -> spa : открывает страницу видео
+spa -> gw : GET /api/v1/videos/{id}
+gw -> cat : GET /videos/{id}
+cat --> spa : метаданные (status: ready)
+
+spa -> gw : GET /api/v1/media/{id}/master.m3u8
+gw -> media : GET /media/{id}/master.m3u8
+media -> s3 : GetObject hls/{id}/master.m3u8
+media --> spa : варианты качества: 360p, 720p
+
+spa -> spa : выбор варианта по оценке\nпропускной способности
+spa -> gw : GET /api/v1/media/{id}/360p/index.m3u8
+gw -> media : GET /media/{id}/360p/index.m3u8
+media --> spa : список сегментов
+
+loop воспроизведение
+  spa -> gw : GET /api/v1/media/{id}/{качество}/seg_NNNN.ts
+  gw -> media : GET /media/{id}/{качество}/seg_NNNN.ts
+  media -> s3 : GetObject
+  media --> spa : сегмент (Cache-Control: immutable)
+  spa -> spa : переоценка канала,\nпри необходимости смена качества
+end
+
+spa -> gw : POST /api/v1/videos/{id}/view
+gw -> cat : POST /videos/{id}/view
+opt пользователь вошёл в систему
+  spa -> gw : PUT /api/v1/me/history/{id}\n{position_sec} (раз в 10 с и при паузе)
+  gw -> cat : PUT /me/history/{id} (X-User-ID)
+end
+@enduml

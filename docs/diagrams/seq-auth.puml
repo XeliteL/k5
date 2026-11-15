@@ -1,0 +1,43 @@
+@startuml seq-auth
+!include style.iuml
+autonumber
+
+actor "Пользователь" as user
+participant "SPA" as spa
+participant "API Gateway" as gw
+participant "auth" as auth
+database "auth_db" as db
+participant "catalog" as cat
+
+== Вход ==
+user -> spa : e-mail, пароль
+spa -> gw : POST /api/v1/auth/login
+gw -> auth : POST /auth/login
+auth -> db : SELECT пользователь по e-mail
+db --> auth : запись (bcrypt-хеш пароля)
+auth -> auth : проверка пароля,\nподпись access-токена (RS256)
+auth -> db : INSERT refresh-токен (SHA-256)
+auth --> gw : 200 {user, tokens}
+gw --> spa : 200 {user, tokens}
+spa -> spa : сохранение токенов
+
+== Запрос от имени пользователя ==
+spa -> gw : PUT /api/v1/videos/{id}/like\nAuthorization: Bearer <JWT>
+opt ключ с данным kid отсутствует в кеше
+  gw -> auth : GET /auth/.well-known/jwks.json
+  auth --> gw : открытые ключи
+end
+gw -> gw : проверка подписи, срока, издателя
+alt токен действителен
+  gw -> cat : PUT /videos/{id}/like\nX-User-ID, X-User-Name
+  cat --> gw : 200 {liked, likes_count}
+  gw --> spa : 200
+else токен недействителен или просрочен
+  gw --> spa : 401
+  spa -> gw : POST /api/v1/auth/refresh
+  gw -> auth : POST /auth/refresh
+  auth -> db : отзыв старого токена,\nсохранение нового (ротация)
+  auth --> spa : новая пара токенов
+  spa -> gw : повтор исходного запроса
+end
+@enduml

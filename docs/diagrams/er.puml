@@ -1,0 +1,92 @@
+@startuml er
+!include style.iuml
+hide circle
+skinparam linetype ortho
+
+package "auth_db (сервис auth)" {
+  entity users {
+    * id : uuid <<PK>>
+    --
+    * email : text <<UNIQUE>>
+    * username : text <<UNIQUE>>
+    * password_hash : text
+    * created_at : timestamptz
+  }
+  entity refresh_tokens {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * token_hash : bytea <<UNIQUE>>
+    * expires_at : timestamptz
+    revoked_at : timestamptz
+    * created_at : timestamptz
+  }
+  users ||--o{ refresh_tokens
+}
+
+package "catalog_db (сервис catalog)" {
+  entity videos {
+    * id : uuid <<PK>>
+    --
+    * owner_id : uuid
+    * owner_name : text
+    * title : text
+    * description : text
+    * status : video_status
+    * duration_sec : integer
+    * views_count : bigint
+    * likes_count : bigint
+    * created_at : timestamptz
+    published_at : timestamptz
+    * search : tsvector <<GENERATED>>
+  }
+  entity video_likes {
+    * video_id : uuid <<PK, FK>>
+    * user_id : uuid <<PK>>
+    --
+    * created_at : timestamptz
+  }
+  entity watch_history {
+    * user_id : uuid <<PK>>
+    * video_id : uuid <<PK, FK>>
+    --
+    * position_sec : integer
+    * watched_at : timestamptz
+  }
+  videos ||--o{ video_likes
+  videos ||--o{ watch_history
+}
+
+package "media_db (сервис media)" {
+  entity media_assets {
+    * video_id : uuid <<PK>>
+    --
+    * owner_id : uuid
+    * original_key : text
+    * size_bytes : bigint
+    * content_type : text
+    * duration_sec : integer
+    * renditions : text[]
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity transcode_jobs {
+    * id : uuid <<PK>>
+    --
+    * video_id : uuid <<FK>>
+    * status : job_status
+    * attempts : integer
+    * last_error : text
+    * run_after : timestamptz
+    locked_at : timestamptz
+    * created_at : timestamptz
+    finished_at : timestamptz
+  }
+  media_assets ||--o{ transcode_jobs
+}
+
+users .. videos : owner_id\n(логическая связь)
+users .. video_likes : user_id
+users .. watch_history : user_id
+videos .. media_assets : video_id\n(логическая связь)
+@enduml

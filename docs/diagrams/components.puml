@@ -1,0 +1,44 @@
+@startuml components
+!include style.iuml
+skinparam componentStyle uml2
+
+actor "Пользователь" as user
+
+node "Браузер" {
+  component "SPA «Поток»\n(React, TypeScript, Sass, hls.js)" as spa
+}
+
+component "web\n(nginx, статические файлы)" as web
+component "API Gateway\n(gateway :8080)" as gw
+
+package "Сервисы предметной области" {
+  component "auth :8081\nучётные записи, JWT" as auth
+  component "catalog :8082\nметаданные, поиск,\nлайки, история" as catalog
+  component "media :8083\nзагрузка, раздача HLS" as media
+  component "Воркер транскодирования\n(ffmpeg, в составе media)" as worker
+}
+
+database "auth_db\n(PostgreSQL)" as authdb
+database "catalog_db\n(PostgreSQL)" as catdb
+database "media_db\n(PostgreSQL)\nвкл. очередь заданий" as meddb
+storage "Объектное хранилище\n(MinIO, S3 API)" as s3
+
+user --> spa
+spa --> web : HTTP: статические файлы
+spa --> gw : REST /api/v1 (JSON), HLS
+
+gw --> auth : REST /auth,\nJWKS (открытые ключи)
+gw --> catalog : REST /videos, /me
+gw --> media : REST /media
+
+media --> catalog : REST /internal/videos\n(владелец видео, смена статуса)
+worker --> catalog : REST /internal/videos\n(статус ready / failed)
+catalog --> media : REST /internal/media\n(удаление файлов)
+
+auth --> authdb : SQL
+catalog --> catdb : SQL
+media --> meddb : SQL
+worker --> meddb : SQL: выборка заданий\n(SKIP LOCKED)
+media --> s3 : S3 API
+worker --> s3 : S3 API
+@enduml
