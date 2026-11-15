@@ -1,0 +1,36 @@
+@use '../styles/variables' as *;
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: $space;
+  margin-top: $space;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space;
+
+  :global(.btn) {
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+}
+
+.muted {
+  color: $color-text-muted;
+}
+
+.warning {
+  color: $color-warning;
+}
+
+.success {
+  color: $color-success;
+}
+
+.danger {
+  color: $color-danger;
+}

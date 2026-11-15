@@ -1,0 +1,137 @@
+@use '../styles/variables' as *;
+@use '../styles/mixins' as *;
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba($color-bg, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid $color-border;
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space $space * 2;
+  max-width: $content-width;
+  min-height: $header-height;
+  margin: 0 auto;
+  padding: $space $space * 2;
+
+  @include from(md) {
+    flex-wrap: nowrap;
+    padding: 0 $space * 3;
+  }
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: $space;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.logoMark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: $radius-sm;
+  background: $color-accent;
+  color: #fff;
+  font-size: 13px;
+}
+
+.search {
+  display: flex;
+  order: 3;
+  flex: 1 1 100%;
+
+  @include from(md) {
+    order: 0;
+    flex: 1 1 auto;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 14px;
+    background: $color-surface;
+    border: 1px solid $color-border;
+    border-right: 0;
+    border-radius: $radius-md 0 0 $radius-md;
+    @include focus-ring;
+  }
+
+  button {
+    padding: 8px 16px;
+    background: $color-surface-hover;
+    border: 1px solid $color-border;
+    border-radius: 0 $radius-md $radius-md 0;
+    cursor: pointer;
+    @include focus-ring;
+
+    &:hover {
+      background: $color-border;
+    }
+  }
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $space * 0.5 $space * 1.5;
+  margin-left: auto;
+  white-space: nowrap;
+
+  :global(.btn) {
+    padding: 6px 12px;
+
+    @include from(md) {
+      padding: 9px 18px;
+    }
+  }
+}
+
+.link {
+  padding: 6px 4px;
+  color: $color-text-muted;
+  font-weight: 500;
+
+  &:hover {
+    color: $color-text;
+  }
+}
+
+.linkActive {
+  color: $color-text;
+}
+
+.user {
+  display: none;
+  padding-left: $space * 1.5;
+  border-left: 1px solid $color-border;
+  font-weight: 600;
+
+  @include from(sm) {
+    display: inline;
+  }
+}
+
+.main {
+  max-width: $content-width;
+  margin: 0 auto;
+  padding: $space * 3 $space * 2 $space * 8;
+
+  @include from(md) {
+    padding-inline: $space * 3;
+  }
+}

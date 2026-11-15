@@ -1,0 +1,74 @@
+@use '../styles/variables' as *;
+@use '../styles/mixins' as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $space * 2;
+  max-width: 440px;
+  margin: $space * 4 auto 0;
+  padding: $space * 3;
+  @include card;
+
+  :global(.page-title) {
+    margin-bottom: 0;
+  }
+}
+
+.wide {
+  max-width: 640px;
+}
+
+.hint {
+  color: $color-text-muted;
+  font-size: 14px;
+
+  a {
+    color: $color-accent-hover;
+  }
+}
+
+.file {
+  padding: $space * 3;
+  border: 2px dashed $color-border;
+  border-radius: $radius-md;
+  color: $color-text-muted;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-within {
+    border-color: $color-accent;
+  }
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  strong {
+    display: block;
+    color: $color-text;
+    overflow-wrap: anywhere;
+  }
+}
+
+.progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: $color-bg;
+
+  div {
+    height: 100%;
+    background: $color-accent;
+    transition: width 0.2s;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: $space * 1.5;
+}
