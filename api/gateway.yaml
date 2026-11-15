@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Поток — API Gateway
+  version: 1.0.0
+  description: |
+    Единая точка входа для клиентов. Шлюз не содержит бизнес-логики: он маршрутизирует запросы
+    по префиксу пути и выполняет сквозные функции.
+
+    **Маршрутизация** (префикс `/api/v1` отбрасывается, остаток пути передаётся сервису):
+
+    | Внешний путь             | Сервис  | Контракт       |
+    |--------------------------|---------|----------------|
+    | `/api/v1/auth/*`         | auth    | `auth.yaml`    |
+    | `/api/v1/videos*`        | catalog | `catalog.yaml` |
+    | `/api/v1/me/*`           | catalog | `catalog.yaml` |
+    | `/api/v1/media/*`        | media   | `media.yaml`   |
+
+    Пути `/internal/*` наружу не публикуются.
+
+    **Сквозные функции:**
+
+    - *Аутентификация.* Если передан заголовок `Authorization: Bearer <JWT>`, шлюз проверяет подпись (RS256)
+      по открытым ключам сервиса auth, срок действия и издателя. Действительный токен заменяется заголовками
+      `X-User-ID` и `X-User-Name`; недействительный приводит к ответу 401. Одноимённые заголовки, присланные
+      клиентом, удаляются. Обязательность аутентификации для операции определяет сервис-владелец.
+    - *Ограничение частоты.* Token bucket на IP-адрес клиента (по умолчанию 20 запросов/с, всплеск 40);
+      превышение — ответ 429 с заголовком `Retry-After`. На выдачу сегментов (`GET /api/v1/media/*`) лимит не действует.
+    - *CORS* для разрешённых источников.
+    - *Трассировка.* Каждому запросу присваивается `X-Request-ID`, который передаётся сервисам и возвращается клиенту.
+    - *Отказоустойчивость.* При недоступности сервиса клиент получает 502 в формате RFC 9457.
+servers:
+  - url: http://localhost:3000
+    description: Через nginx клиентского приложения
+  - url: http://localhost:8080
+    description: Шлюз напрямую
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      summary: Liveness-проба
+      responses:
+        '200': { description: Процесс работает }
+  /readyz:
+    get:
+      operationId: readyz
+      summary: Readiness-проба
+      responses:
+        '200': { description: Шлюз готов принимать запросы }
+  /api/v1/{path}:
+    parameters:
+      - name: path
+        in: path
+        required: true
+        description: Путь операции сервиса (см. таблицу маршрутизации)
+        schema: { type: string }
+    get:
+      operationId: proxy
+      summary: Проксирование запроса сервису-владельцу
+      description: Аналогично обрабатываются методы POST, PUT, PATCH и DELETE.
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        '200': { description: Ответ сервиса передаётся без изменений }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Problem:
+      description: Ошибка в формате RFC 9457
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }

@@ -1,0 +1,181 @@
+openapi: 3.1.0
+info:
+  title: Поток — сервис медиа (media)
+  version: 1.0.0
+  description: |
+    Приём исходных видеофайлов, транскодирование в HLS и раздача плейлистов и сегментов.
+    Внешним клиентам API доступен через шлюз с префиксом `/api/v1`.
+    Операции `/internal/*` вызываются только сервисом catalog внутри кластера.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Через API Gateway
+  - url: http://media:8083
+    description: Внутри кластера
+tags:
+  - name: upload
+    description: Загрузка файлов
+  - name: stream
+    description: Раздача HLS
+  - name: internal
+    description: Межсервисный API
+paths:
+  /media/uploads/{videoId}:
+    parameters:
+      - $ref: '#/components/parameters/VideoID'
+    post:
+      tags: [upload]
+      operationId: uploadVideo
+      summary: Загрузка исходного файла видео
+      description: |
+        Принимает файл от автора видео в статусе `draft` или `failed`, сохраняет его
+        в объектном хранилище и ставит задание на транскодирование. Обработка выполняется
+        асинхронно: ход отслеживается по полю `status` видео в сервисе catalog.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Видеофайл (MP4, WebM, MOV и др.), по умолчанию до 1 ГБ
+      responses:
+        '202':
+          description: Файл принят, задание поставлено в очередь
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Файл для этого видео уже загружен
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: Файл превышает допустимый размер
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /media/{videoId}/master.m3u8:
+    parameters:
+      - $ref: '#/components/parameters/VideoID'
+    get:
+      tags: [stream]
+      operationId: getMasterPlaylist
+      summary: Мастер-плейлист HLS со списком вариантов качества
+      responses:
+        '200':
+          description: Мастер-плейлист
+          content:
+            application/vnd.apple.mpegurl:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+  /media/{videoId}/{rendition}/index.m3u8:
+    parameters:
+      - $ref: '#/components/parameters/VideoID'
+      - $ref: '#/components/parameters/Rendition'
+    get:
+      tags: [stream]
+      operationId: getMediaPlaylist
+      summary: Плейлист варианта качества
+      responses:
+        '200':
+          description: Плейлист со списком сегментов
+          content:
+            application/vnd.apple.mpegurl:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+  /media/{videoId}/{rendition}/{segment}:
+    parameters:
+      - $ref: '#/components/parameters/VideoID'
+      - $ref: '#/components/parameters/Rendition'
+      - name: segment
+        in: path
+        required: true
+        description: Имя файла сегмента, например `seg_0000.ts`
+        schema: { type: string, pattern: '^seg_[0-9]+\.ts$' }
+    get:
+      tags: [stream]
+      operationId: getSegment
+      summary: Сегмент видео (MPEG-TS)
+      description: Поддерживаются запросы диапазонов (`Range`). Ответ кешируется как неизменяемый.
+      responses:
+        '200':
+          description: Сегмент целиком
+          content:
+            video/mp2t:
+              schema: { type: string, format: binary }
+        '206': { description: Запрошенный диапазон }
+        '404': { $ref: '#/components/responses/Problem' }
+  /media/{videoId}/thumb.jpg:
+    parameters:
+      - $ref: '#/components/parameters/VideoID'
+    get:
+      tags: [stream]
+      operationId: getThumbnail
+      summary: Обложка видео
+      responses:
+        '200':
+          description: Изображение JPEG
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Problem' }
+  /internal/media/{videoId}:
+    parameters:
+      - $ref: '#/components/parameters/VideoID'
+    delete:
+      tags: [internal]
+      operationId: internalDeleteMedia
+      summary: Удаление файлов и заданий видео
+      responses:
+        '204': { description: Данные удалены }
+        '404': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    VideoID:
+      name: videoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Rendition:
+      name: rendition
+      in: path
+      required: true
+      schema: { type: string, enum: [360p, 720p] }
+  responses:
+    Problem:
+      description: Ошибка в формате RFC 9457
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    UploadResult:
+      type: object
+      required: [video_id, job_id, size_bytes, status]
+      properties:
+        video_id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid, description: Идентификатор задания на транскодирование }
+        size_bytes: { type: integer, format: int64 }
+        status: { type: string, const: processing }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
