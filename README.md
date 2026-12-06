@@ -66,10 +66,10 @@ kind delete cluster --name potok          # удалить кластер
 
 ```sh
 make diagrams   # PNG из PlantUML (в контейнере)
-make report     # пояснительная записка: docs/report/*.md → docs/report/build/*.docx и .pdf
+make report     # отчёт: docs/report/*.md → docs/report/build/*.docx и .pdf
 make slides     # презентация: docs/report/build/*_презентация.pptx
 ```
 
 Для PDF и номеров страниц в содержании используется конвертер OnlyOffice Desktop Editors (`x2t`);
-без него собирается только `.docx`. Требования к записке — в [docs/SPEC.md](docs/SPEC.md),
+без него собирается только `.docx`. Требования к отчёту — в [docs/SPEC.md](docs/SPEC.md),
 ход работы — в [docs/ROADMAP.md](docs/ROADMAP.md).

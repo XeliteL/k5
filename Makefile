@@ -44,7 +44,7 @@ web-dev: ## Dev-сервер клиента (API: стенд на :8080; для 
 diagrams: ## Сгенерировать PNG из PlantUML
 	./scripts/diagrams.sh
 
-report: ## Собрать пояснительную записку в .docx
+report: ## Собрать отчёт в .docx
 	./scripts/build_report.sh
 
 slides: ## Собрать презентацию для защиты (.pptx)

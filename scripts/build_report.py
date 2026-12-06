@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Сборка пояснительной записки из Markdown-глав (docs/report/*.md) в .docx.
+"""Сборка отчёта из Markdown-глав (docs/report/*.md) в .docx.
 
 Оформление — по СМКО МИРЭА 7.5.1/03.П.69-18 и ГОСТ 7.32-2017 (см. docs/SPEC.md):
 A4, поля 30/10/20/20 мм, Times New Roman 14 пт, интервал 1,5, абзацный отступ 1,25 см,
 номера страниц внизу по центру, рисунки и таблицы нумеруются в пределах раздела.
 
 Поддерживаемое подмножество Markdown:
-  ![Рисунок N.M — подпись](путь){width=СМ}          Таблица N.M — подпись  + таблица |...|
+  ![Рисунок N — подпись](путь){width=СМ}            Таблица N.M — подпись  + таблица |...|
   1. нумерованный список      - маркированный список      ``` листинг ```
   `код` в строке      [@ключ; @ключ] — ссылки на источники из 95-references.yaml
 
@@ -248,7 +248,15 @@ class Builder:
         par.paragraph_format.page_break_before = level == 1
         fmt(par, align=WD_ALIGN_PARAGRAPH.CENTER if structural else WD_ALIGN_PARAGRAPH.LEFT,
             indent=not structural, before=0, after=0, keep_next=True)
+        bookmark_id = str(self.heading_ids[text])
+        start = OxmlElement("w:bookmarkStart")
+        start.set(qn("w:id"), bookmark_id)
+        start.set(qn("w:name"), f"section_{bookmark_id}")
+        par._p.append(start)
         set_font(par.add_run(text), bold=True)
+        end = OxmlElement("w:bookmarkEnd")
+        end.set(qn("w:id"), bookmark_id)
+        par._p.append(end)
         if text.startswith("ПРИЛОЖЕНИЕ"):
             self.appendices += 1
         self.headings.append((level, text))
@@ -257,14 +265,14 @@ class Builder:
         img = (SRC / path).resolve()
         if not img.exists():
             raise SystemExit(f"Нет файла рисунка: {img}")
-        par = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, before=6, keep_next=True)
+        par = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, keep_next=True)
         par.add_run().add_picture(str(img), width=Cm(min(width_cm, TEXT_WIDTH_CM)))
-        cap = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, after=12)
+        cap = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.CENTER, indent=False)
         add_inline(cap, caption)
         self.figures += 1
 
     def table(self, caption, rows):
-        cap = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.LEFT, indent=False, before=6, keep_next=True)
+        cap = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.LEFT, indent=False, keep_next=True)
         add_inline(cap, caption)
         number = caption.split()[1]
         cap.paragraph_format.page_break_before = number in self.pages.get("breaks", [])
@@ -286,7 +294,7 @@ class Builder:
                 par = cell.paragraphs[0]
                 numeric = bool(re.fullmatch(r"[\d,.\s–-]+", text))
                 fmt(par, align=WD_ALIGN_PARAGRAPH.CENTER if r == 0 or numeric else WD_ALIGN_PARAGRAPH.LEFT,
-                    indent=False, spacing=1.0, keep_next=keep_together and r < len(rows) - 1)
+                    indent=False, keep_next=keep_together and r < len(rows) - 1)
                 add_inline(par, self.cite(text), size=12)
         tr_pr = table.rows[0]._tr.get_or_add_trPr()
         header = OxmlElement("w:tblHeader")
@@ -296,7 +304,6 @@ class Builder:
             cant = OxmlElement("w:cantSplit")
             cant.set(qn("w:val"), "true")
             row._tr.get_or_add_trPr().append(cant)
-        fmt(self.doc.add_paragraph(), indent=False, spacing=1.0)
         self.tables += 1
 
     def listing(self, lines):
@@ -417,14 +424,20 @@ class Builder:
         self.line(f"Задание на КР получил: ___________ / М. Р. Хамидуллин /, {m['issued']}", **sign)
 
     def toc(self, entries):
-        """Содержание со статическими номерами страниц (не зависит от обновления полей в редакторе)."""
-        self.line("СОДЕРЖАНИЕ", bold=True, spacing=1.5, after=12).paragraph_format.page_break_before = True
+        """Содержание со ссылками на заголовки и номерами страниц из PDF."""
+        self.line("СОДЕРЖАНИЕ", bold=True, spacing=1.5).paragraph_format.page_break_before = True
         known = self.pages.get("headings", {})
         for level, text in entries:
-            par = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.LEFT, indent=False, spacing=1.5)
+            par = fmt(self.doc.add_paragraph(), align=WD_ALIGN_PARAGRAPH.LEFT, indent=False)
             par.paragraph_format.left_indent = Cm(0.6 if level == 2 else 0)
             par.paragraph_format.tab_stops.add_tab_stop(Cm(TEXT_WIDTH_CM), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
-            add_inline(par, f"{text}\t{known.get(text, '')}")
+            link = OxmlElement("w:hyperlink")
+            link.set(qn("w:anchor"), f"section_{self.heading_ids[text]}")
+            run = par.add_run(f"{text}\t{known.get(text, '')}")
+            set_font(run, size=13)
+            run.font.color.rgb = RGBColor(0, 0, 0)
+            link.append(run._r)
+            par._p.append(link)
 
     def references(self):
         self.heading("СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ", 1)
@@ -473,6 +486,7 @@ def main():
 
     b = Builder(pages)
     b.total_figures, b.total_tables, b.total_sources, b.total_appendices, headings = collect_stats()
+    b.heading_ids = {title: index for index, (_, title) in enumerate(headings, start=1)}
 
     b.title_page()
     b.task_page()
